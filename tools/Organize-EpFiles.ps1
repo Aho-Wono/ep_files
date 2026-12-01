@@ -238,7 +238,7 @@ $gitDirectory = Join-Path $rootPath '.git'
 $isGitRepository = Test-Path -LiteralPath $gitDirectory
 $toolsDirectory = Join-Path $rootPath 'tools'
 $protectedRootFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-@('README.md', '.gitignore', 'push.cmd', 'pull.cmd') | ForEach-Object {
+@('README.md', '.gitignore', 'push.cmd', 'pull.cmd', 'autopull.cmd') | ForEach-Object {
     [void] $protectedRootFiles.Add($_)
 }
 $reservedPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)

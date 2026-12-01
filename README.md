@@ -4,7 +4,7 @@
 
 GitHubの仕様上、100 MiBを超える単一ファイルは通常のGitではpushできません。
 
-## 使うボタンは2つだけ
+## 使うボタンは2つだけ（＋加工施設PCの自動更新の設定）
 
 ### 設計PC・個人PC
 
@@ -40,6 +40,38 @@ GitHubの更新を確認 → 安全に適用
 
 publicリポジトリの取得だけなので、通常はGitHubへのログインや書き込み権限は不要です。
 
+`autopull.cmd` で自動更新をONにしておけば、`pull.cmd` を押す必要もなくなります（次の節）。
+
+## 加工施設PCの自動更新
+
+加工施設PCで `autopull.cmd` を一度だけダブルクリックし、`Y` を押します。
+
+```text
+いったん pull.cmd と同じ更新を実行（失敗したらONにしない）
+  → タスクスケジューラに「ep_files auto pull」を登録
+  → バックグラウンドで試しに1回実行して結果を表示
+```
+
+以後は、そのWindowsユーザーでログオンしている間、2分おきとログオン時にGitHubを確認し、新しいデータがあれば自動で取得します。画面は出ません。管理者権限は不要です。
+
+- 新しい加工データが届くと、Windowsの通知に件数とファイル名が出ます。通知をクリックするとそのフォルダが開きます。
+- 自動更新が止まったときも通知します。
+  - この加工施設PCでファイルを編集・削除した、などで安全に更新できないとき: 2回続けて失敗した時点で通知します。
+  - GitHubにつながらないとき: 60分続いた時点で通知します。短い通信断では通知しません。
+  - 直ると「resumed」と通知します。
+- 確認内容は `pull.cmd` と同じです。ローカル変更や履歴の分岐があれば何も変えずに止まります。
+- 動作記録は `.git/ep-autopull.log` に残ります（1 MBを超えると `.old` に移します）。
+
+もう一度 `autopull.cmd` をダブルクリックすると、ON/OFF、最後に確認した時刻と結果、最近の記録が表示され、`y` でOFFにできます。
+
+注意:
+
+- ログオンしていない間（サインイン画面のまま）は更新しません。
+- ONにしたWindowsユーザーだけが対象です。別のユーザーで使う場合は、そのユーザーでもう一度ONにします。
+- 1ユーザーにつき1フォルダです。別の場所のep_filesでONにすると、そちらに切り替わります。
+- 設計PCではONにしないでください（設計PCは `push.cmd` で取得も行います）。
+- 間隔を変えたい場合は、PowerShellから `tools\Setup-EpAutoPull.ps1 -Enable -IntervalMinutes 5` のように実行します。
+
 ## 加工データの整理形式
 
 新しい加工データは次の形に整理されます。
@@ -72,7 +104,7 @@ ep_files/
 }
 ```
 
-登録されていない拡張子と拡張子なしのファイルは、`others/YYYY-MM-DD/` へ整理して一緒にpushします。README、`push.cmd`、`pull.cmd`、`.gitignore`、`tools` 配下は管理ファイルとして対象外です。
+登録されていない拡張子と拡張子なしのファイルは、`others/YYYY-MM-DD/` へ整理して一緒にpushします。README、`push.cmd`、`pull.cmd`、`autopull.cmd`、`.gitignore`、`tools` 配下は管理ファイルとして対象外です。
 
 `dateSource` は次から選べます。
 
@@ -123,6 +155,8 @@ git config user.email "GitHubのnoreplyメールアドレス"
 通常は `tools` フォルダを操作する必要はありません。
 
 - `Publish-EpFiles.ps1`: 設計PC用の公開処理
-- `Pull-EpFiles.ps1`: 加工施設PC用の読み取り専用更新処理
+- `Pull-EpFiles.ps1`: 加工施設PC用の読み取り専用更新処理（終了コード 0: 最新、1: 安全のため停止、2: GitHubにつながらない）
+- `AutoPull-EpFiles.ps1`: 自動更新でタスクスケジューラから呼ばれる処理（`Pull-EpFiles.ps1` を実行し、記録と通知を行う）
+- `Setup-EpAutoPull.ps1`: 自動更新のON/OFF（`autopull.cmd` から呼ばれる）
 - `Organize-EpFiles.ps1`: ファイル整理処理
 - `organize.config.json`: 整理ルール

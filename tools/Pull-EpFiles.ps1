@@ -7,10 +7,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Exit codes: 0 = up to date, 1 = stopped to protect this PC, 2 = could not reach GitHub.
+# AutoPull-EpFiles.ps1 uses the difference to ignore short network outages.
+$script:failureExitCode = 1
+
 trap {
     Write-Host ''
     Write-Host ("ERROR: {0}" -f $_.Exception.Message) -ForegroundColor Red
-    exit 1
+    exit $script:failureExitCode
 }
 
 if ([string]::IsNullOrWhiteSpace($Root)) {
@@ -92,7 +96,9 @@ if ([string]::IsNullOrWhiteSpace($branch) -or ($branch -eq 'HEAD')) {
 [void] (Get-GitOutput -Arguments @('remote', 'get-url', 'origin') -FailureMessage 'The origin remote is not configured.')
 
 Write-Host ("[1/2] Fetching origin/{0}..." -f $branch) -ForegroundColor Cyan
+$script:failureExitCode = 2
 Invoke-Git -Arguments @('fetch', 'origin', $branch) -FailureMessage 'Could not download the latest repository data. Check the network connection.'
+$script:failureExitCode = 1
 
 $localCommit = [string] (@(Get-GitOutput -Arguments @('rev-parse', 'HEAD') -FailureMessage 'Could not inspect the local revision.'))[0]
 $remoteCommit = [string] (@(Get-GitOutput -Arguments @('rev-parse', 'FETCH_HEAD') -FailureMessage 'Could not inspect the downloaded revision.'))[0]
