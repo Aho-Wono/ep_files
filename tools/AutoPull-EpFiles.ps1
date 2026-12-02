@@ -92,6 +92,8 @@ function Get-GitOutput {
     param([Parameter(Mandatory)][string[]] $Arguments)
 
     # Git writes paths as UTF-8; Windows PowerShell 5.1 would decode them with CP932.
+    # 'Stop' would turn a redirected stderr line into an exception in PowerShell 5.1.
+    $ErrorActionPreference = 'Continue'
     $previousOutputEncoding = [Console]::OutputEncoding
     try {
         [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -175,6 +177,10 @@ finally {
 if ($null -eq $pullExitCode) {
     $pullExitCode = 1
 }
+if ($pullExitCode -eq 3) {
+    # push.cmd or repair.cmd is running on this PC; simply try again next time.
+    exit 3
+}
 
 $headAfter = Get-HeadCommit
 $errorLines = @($pullOutput | Where-Object { $_ -like 'ERROR: *' })
@@ -191,8 +197,21 @@ if ($pullExitCode -eq 0) {
     $state.failureSince = ''
     $state.notifiedFailure = ''
 
+    # Pull-EpFiles.ps1 turns commits left by a failed push.cmd back into plain files.
+    $recoveredLines = @($pullOutput | Where-Object { $_ -match '^Recovered (\d+) new file' })
+    if ($recoveredLines.Count -gt 0) {
+        $recoveredCount = [int] ([regex]::Match($recoveredLines[0], '^Recovered (\d+)').Groups[1].Value)
+        Write-Log -Lines @($recoveredLines[0])
+        Show-Toast -Title ("{0} file(s) from this PC are not on GitHub" -f $recoveredCount) `
+            -Lines @('The last push.cmd on this PC did not finish. The files were kept.', 'Run push.cmd to upload them.') -OpenPath $rootPath
+    }
+
     if ((-not [string]::IsNullOrEmpty($headBefore)) -and ($headBefore -ne $headAfter)) {
-        $changes = Get-GitOutput -Arguments @('diff', '--name-status', '--no-renames', $headBefore, $headAfter)
+        # Compare from the common ancestor: after a recovery, HEAD moved back first, and the
+        # recovered files must not be reported as deleted.
+        $baseOutput = Get-GitOutput -Arguments @('merge-base', $headBefore, $headAfter)
+        $baseCommit = if (($null -ne $baseOutput) -and ($baseOutput.Count -gt 0)) { [string] $baseOutput[0] } else { $headBefore }
+        $changes = Get-GitOutput -Arguments @('diff', '--name-status', '--no-renames', $baseCommit, $headAfter)
         if ($null -eq $changes) {
             $changes = @()
         }
@@ -241,7 +260,8 @@ else {
         else {
             $message
         }
-        Show-Toast -Title 'Machining data is NOT updating' -Lines @($detail, 'Double-click pull.cmd to see the details.') -OpenPath $rootPath
+        $action = if ($pullExitCode -eq 2) { 'Check the network. pull.cmd shows the details.' } else { 'Double-click repair.cmd to fix it. pull.cmd shows the details.' }
+        Show-Toast -Title 'Machining data is NOT updating' -Lines @($detail, $action) -OpenPath $rootPath
         Write-Log -Lines @("Notified: $detail")
         $state.notifiedFailure = $message
     }

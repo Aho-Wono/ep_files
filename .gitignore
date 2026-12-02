@@ -11,3 +11,6 @@ System Volume Information/
 *.swp
 *.swo
 *~
+
+# Copies saved by repair.cmd (never uploaded)
+/_backup/

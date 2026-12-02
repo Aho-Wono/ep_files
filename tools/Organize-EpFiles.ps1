@@ -237,8 +237,10 @@ if ($extensionMap.Values -contains $unregisteredEquipment) {
 $gitDirectory = Join-Path $rootPath '.git'
 $isGitRepository = Test-Path -LiteralPath $gitDirectory
 $toolsDirectory = Join-Path $rootPath 'tools'
+# repair.cmd copies files here; they must never be organized and uploaded.
+$backupDirectory = Join-Path $rootPath '_backup'
 $protectedRootFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-@('README.md', '.gitignore', 'push.cmd', 'pull.cmd', 'autopull.cmd') | ForEach-Object {
+@('README.md', '.gitignore', 'push.cmd', 'pull.cmd', 'autopull.cmd', 'repair.cmd') | ForEach-Object {
     [void] $protectedRootFiles.Add($_)
 }
 $reservedPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -248,7 +250,8 @@ $trackedSkipped = 0
 
 $files = Get-ChildItem -LiteralPath $rootPath -Recurse -File -Force | Where-Object {
     (-not $_.FullName.StartsWith(($gitDirectory + [System.IO.Path]::DirectorySeparatorChar), [System.StringComparison]::OrdinalIgnoreCase)) -and
-    (-not $_.FullName.StartsWith(($toolsDirectory + [System.IO.Path]::DirectorySeparatorChar), [System.StringComparison]::OrdinalIgnoreCase))
+    (-not $_.FullName.StartsWith(($toolsDirectory + [System.IO.Path]::DirectorySeparatorChar), [System.StringComparison]::OrdinalIgnoreCase)) -and
+    (-not $_.FullName.StartsWith(($backupDirectory + [System.IO.Path]::DirectorySeparatorChar), [System.StringComparison]::OrdinalIgnoreCase))
 }
 
 foreach ($file in $files) {
